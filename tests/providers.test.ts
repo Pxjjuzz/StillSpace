@@ -17,19 +17,23 @@ describe("provider errors", () => {
   });
   it("Gemini falls back to the next model on 404 and streams from it", async () => {
     const sse = 'data: {"candidates":[{"content":{"parts":[{"text":"Hello "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"there"}]}}]}';
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response("not found", { status: 404 }))
-      .mockResolvedValueOnce(new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } }));
+    const fetchMock = vi.fn(async (url: unknown, _init?: unknown) => {
+      const u = String(url);
+      if (u.includes(":streamGenerateContent") && u.includes("gemini-3.8-flash")) {
+        return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+      }
+      return new Response("{}", { status: 404 });
+    });
     vi.stubGlobal("fetch", fetchMock);
     const provider = new GeminiProvider("test-key", "gemini-2.5-flash");
     let out = "";
     for await (const chunk of provider.stream(msgs, signal)) out += chunk;
     expect(out).toBe("Hello there");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
     // Key goes in a header, never in the URL
-    const url = String(fetchMock.mock.calls[1][0]);
-    expect(url).not.toContain("test-key");
-    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).toMatchObject({ "x-goog-api-key": "test-key" });
+    const goodCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("gemini-3.8-flash"));
+    expect(goodCall).toBeTruthy();
+    expect(String(goodCall?.[0])).not.toContain("test-key");
+    expect((goodCall?.[1] as RequestInit).headers).toMatchObject({ "x-goog-api-key": "test-key" });
   });
   it("Gemini surfaces a ProviderError with status on auth failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("forbidden", { status: 403 })));
@@ -46,6 +50,7 @@ describe("provider errors", () => {
         return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
       }
       if (u.includes(":streamGenerateContent")) return new Response("{}", { status: 404 });
+      if (u.includes(":generateContent")) return new Response("{}", { status: 404 });
       if (u.includes("/models")) {
         return new Response(JSON.stringify({
           models: [
@@ -62,6 +67,20 @@ describe("provider errors", () => {
     let out = "";
     for await (const chunk of provider.stream(msgs, signal)) out += chunk;
     expect(out).toBe("discovered");
+  });
+  it("Gemini falls back to non-streaming generateContent for a model without streaming", async () => {
+    const fetchMock = vi.fn(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes(":generateContent") && u.includes("gemini-3.8-flash")) {
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "via generateContent" }] } }] }), { status: 200 });
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new GeminiProvider("test-key", "gemini-2.5-flash");
+    let out = "";
+    for await (const chunk of provider.stream(msgs, signal)) out += chunk;
+    expect(out).toBe("via generateContent");
   });
   it("error message includes models tried when everything 404s", async () => {
     const fetchMock = vi.fn(async (url: unknown) => {

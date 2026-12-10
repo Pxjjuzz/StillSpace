@@ -90,11 +90,19 @@ export class GeminiProvider implements AIProvider {
   name = "gemini";
   constructor(private apiKey: string, private model: string) {}
   private modelCandidates(): string[] {
-    const wanted = [this.model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean);
+    const wanted = [this.model, "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean);
     return [...new Set(wanted)];
   }
   private async fetchStream(model: string, system: string, contents: unknown[], signal: AbortSignal): Promise<Response> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    return fetch(url, {
+      method: "POST", signal,
+      headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7 } }),
+    });
+  }
+  private async fetchGenerate(model: string, system: string, contents: unknown[], signal: AbortSignal): Promise<Response> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     return fetch(url, {
       method: "POST", signal,
       headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
@@ -110,7 +118,7 @@ export class GeminiProvider implements AIProvider {
       if (!res.ok) return [];
       const json = (await res.json()) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] };
       const usable = (json.models ?? [])
-        .filter((m) => m.name && (m.supportedGenerationMethods ?? []).includes("streamGenerateContent"))
+        .filter((m) => m.name && ((m.supportedGenerationMethods ?? []).includes("streamGenerateContent") || (m.supportedGenerationMethods ?? []).includes("generateContent")))
         .map((m) => (m.name as string).replace(/^models\//, ""))
         .filter((id) => !/(image|imagen|embedding|aqa|robotics|veo|tts|audio|vision)/i.test(id));
       const rank = (id: string) => (id.includes("flash") ? 0 : id.includes("pro") ? 1 : 2);
@@ -137,9 +145,21 @@ export class GeminiProvider implements AIProvider {
         if (res.ok) { succeeded = true; yield* sseChunks(res, signal); return; }
         lastStatus = res.status;
         lastDetail = await errorDetail(res);
-        // 404/403 are often model-specific (retired id, or no access to that model for this key): try the next one.
         if (res.status !== 404 && res.status !== 403) {
           throw new ProviderError("Gemini", res.status, providerHint("gemini", res.status), lastDetail);
+        }
+        // Some models/keys only expose the non-streaming method — try it for this model before moving on.
+        const genRes = await self.fetchGenerate(model, system, contents, signal);
+        if (genRes.ok) {
+          try {
+            const json = (await genRes.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+            const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+            if (text) { succeeded = true; yield text; return; }
+          } catch { /* fall through to next model */ }
+        } else {
+          lastStatus = genRes.status;
+          const genDetail = await errorDetail(genRes);
+          if (genDetail) lastDetail = genDetail;
         }
       }
     };
@@ -264,7 +284,7 @@ export function providerFromEnv(demoRequested: boolean, opts: { style: SupportSt
   const provider = (process.env.AI_PROVIDER || "").toLowerCase();
   const allowDemo = process.env.ALLOW_DEMO === "true" || provider === "demo";
   if (demoRequested && allowDemo) return new DemoProvider(opts);
-  if (provider === "gemini" && process.env.GEMINI_API_KEY) return new GeminiProvider(process.env.GEMINI_API_KEY, process.env.AI_MODEL || "gemini-2.5-flash");
+  if (provider === "gemini" && process.env.GEMINI_API_KEY) return new GeminiProvider(process.env.GEMINI_API_KEY, process.env.AI_MODEL || "gemini-3.8-flash");
   if (provider === "openai" && process.env.OPENAI_API_KEY) return new OpenAIProvider(process.env.OPENAI_API_KEY, process.env.AI_MODEL || "gpt-4o-mini");
   if (provider === "ollama") return new OllamaProvider(process.env.OLLAMA_BASE_URL || "http://localhost:11434", process.env.AI_MODEL || process.env.OLLAMA_MODEL || "llama3.1");
   if (provider === "demo" && allowDemo) return new DemoProvider(opts);
