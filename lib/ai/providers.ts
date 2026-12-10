@@ -11,12 +11,23 @@ export interface AIProvider {
 export class ProviderError extends Error {
   status?: number;
   provider: string;
-  constructor(provider: string, status: number | undefined, hint: string) {
-    super(`${provider} request failed${status ? ` (${status})` : ""}. ${hint}`);
+  constructor(provider: string, status: number | undefined, hint: string, detail = "") {
+    super(`${provider} request failed${status ? ` (${status})` : ""}. ${hint}${detail ? ` ${detail}` : ""}`.trim());
     this.name = "ProviderError";
     this.provider = provider;
     this.status = status;
   }
+}
+
+/** Extract Google/OpenAI-style error.message from an error body (contains no secrets). */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const txt = await res.text();
+    if (!txt) return "";
+    const json = JSON.parse(txt) as { error?: { message?: string } };
+    const msg = json.error?.message?.replace(/\s+/g, " ").trim().slice(0, 220);
+    return msg ? `Provider said: ${msg}` : "";
+  } catch { return ""; }
 }
 
 export function providerHint(provider: string, status: number): string {
@@ -79,8 +90,32 @@ export class GeminiProvider implements AIProvider {
   name = "gemini";
   constructor(private apiKey: string, private model: string) {}
   private modelCandidates(): string[] {
-    const wanted = [this.model, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean);
+    const wanted = [this.model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean);
     return [...new Set(wanted)];
+  }
+  private async fetchStream(model: string, system: string, contents: unknown[], signal: AbortSignal): Promise<Response> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    return fetch(url, {
+      method: "POST", signal,
+      headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7 } }),
+    });
+  }
+  /** Ask Google which models THIS key can actually call — handles retired/renamed model ids without guessing. */
+  private async discoverModels(signal: AbortSignal): Promise<string[]> {
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+        headers: { "x-goog-api-key": this.apiKey }, signal,
+      });
+      if (!res.ok) return [];
+      const json = (await res.json()) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] };
+      const usable = (json.models ?? [])
+        .filter((m) => m.name && (m.supportedGenerationMethods ?? []).includes("streamGenerateContent"))
+        .map((m) => (m.name as string).replace(/^models\//, ""))
+        .filter((id) => !/(image|imagen|embedding|aqa|robotics|veo|tts|audio|vision)/i.test(id));
+      const rank = (id: string) => (id.includes("flash") ? 0 : id.includes("pro") ? 1 : 2);
+      return usable.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).slice(0, 5);
+    } catch { return []; }
   }
   async *stream(messages: ChatTurn[], signal: AbortSignal) {
     const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
@@ -88,25 +123,44 @@ export class GeminiProvider implements AIProvider {
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content }],
     }));
-    const candidates = this.modelCandidates();
+    const tried: string[] = [];
     let lastStatus = 0;
-    for (let i = 0; i < candidates.length; i++) {
-      const model = candidates[i];
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
-      const res = await fetch(url, {
-        method: "POST", signal,
-        headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7 } }),
-      });
-      if (res.ok) { yield* sseChunks(res, signal); return; }
-      lastStatus = res.status;
-      // A 404 usually means this model id is unavailable/retired — fall through to the next candidate.
-      if (res.status !== 404 || i === candidates.length - 1) {
-        throw new ProviderError("Gemini", res.status, providerHint("gemini", res.status));
+    let lastDetail = "";
+    let succeeded = false;
+
+    const self = this;
+    const tryModels = async function* (models: string[]): AsyncGenerator<string> {
+      for (const model of models) {
+        if (tried.includes(model)) continue;
+        tried.push(model);
+        const res = await self.fetchStream(model, system, contents, signal);
+        if (res.ok) { succeeded = true; yield* sseChunks(res, signal); return; }
+        lastStatus = res.status;
+        lastDetail = await errorDetail(res);
+        // 404/403 are often model-specific (retired id, or no access to that model for this key): try the next one.
+        if (res.status !== 404 && res.status !== 403) {
+          throw new ProviderError("Gemini", res.status, providerHint("gemini", res.status), lastDetail);
+        }
       }
-      await res.body?.cancel().catch(() => {});
+    };
+
+    try {
+      yield* tryModels(this.modelCandidates());
+      if (succeeded) return;
+      if (tried.length) {
+        // Static candidates all unavailable for this key — discover what the key CAN use.
+        const discovered = await this.discoverModels(signal);
+        const fresh = discovered.filter((m) => !tried.includes(m));
+        if (fresh.length) yield* tryModels(fresh);
+        if (succeeded) return;
+      }
+    } catch (e) {
+      if (e instanceof ProviderError) throw e;
+      throw e;
     }
-    throw new ProviderError("Gemini", lastStatus || 404, providerHint("gemini", lastStatus || 404));
+    const status = lastStatus || 404;
+    const triedNote = tried.length ? `Tried models: ${tried.join(", ")}.` : "";
+    throw new ProviderError("Gemini", status, providerHint("gemini", status), [triedNote, lastDetail].filter(Boolean).join(" "));
   }
 }
 

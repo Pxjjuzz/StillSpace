@@ -38,4 +38,46 @@ describe("provider errors", () => {
       for await (const _ of provider.stream(msgs, signal)) { /* drain */ }
     }).rejects.toMatchObject({ name: "ProviderError", status: 403 });
   });
+  it("Gemini discovers key-available models via ListModels when static ids 404", async () => {
+    const sse = 'data: {"candidates":[{"content":{"parts":[{"text":"discovered"}]}}]}';
+    const fetchMock = vi.fn(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes(":streamGenerateContent") && u.includes("gemini-3-flash")) {
+        return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+      }
+      if (u.includes(":streamGenerateContent")) return new Response("{}", { status: 404 });
+      if (u.includes("/models")) {
+        return new Response(JSON.stringify({
+          models: [
+            { name: "models/text-embedding-004", supportedGenerationMethods: ["embedContent"] },
+            { name: "models/gemini-3-flash-preview", supportedGenerationMethods: ["generateContent", "streamGenerateContent"] },
+            { name: "models/imagen-4.0-generate", supportedGenerationMethods: ["streamGenerateContent"] },
+          ],
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return new Response("{}", { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new GeminiProvider("test-key", "gemini-2.5-flash");
+    let out = "";
+    for await (const chunk of provider.stream(msgs, signal)) out += chunk;
+    expect(out).toBe("discovered");
+  });
+  it("error message includes models tried when everything 404s", async () => {
+    const fetchMock = vi.fn(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes("/models?")) return new Response(JSON.stringify({ models: [] }), { status: 200 });
+      return new Response(JSON.stringify({ error: { message: "models/gemini-2.5-flash is not found for API version v1beta" } }), { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new GeminiProvider("test-key", "gemini-9.9-ultra");
+    let caught: unknown;
+    try {
+      for await (const _ of provider.stream(msgs, signal)) { /* drain */ }
+    } catch (e) { caught = e; }
+    expect(caught).toBeInstanceOf(ProviderError);
+    expect((caught as Error).message).toContain("Tried models:");
+    expect((caught as Error).message).toContain("gemini-9.9-ultra");
+    expect((caught as Error).message).toContain("is not found for API version v1beta");
+  });
 });
