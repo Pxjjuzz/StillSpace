@@ -7,11 +7,43 @@ export interface AIProvider {
   stream(messages: ChatTurn[], signal: AbortSignal): AsyncGenerator<string>;
 }
 
+/** Safe, user-facing provider error. Contains only provider name + HTTP status + a hint — never keys or upstream bodies. */
+export class ProviderError extends Error {
+  status?: number;
+  provider: string;
+  constructor(provider: string, status: number | undefined, hint: string) {
+    super(`${provider} request failed${status ? ` (${status})` : ""}. ${hint}`);
+    this.name = "ProviderError";
+    this.provider = provider;
+    this.status = status;
+  }
+}
+
+export function providerHint(provider: string, status: number): string {
+  const keyName = provider === "gemini" ? "GEMINI_API_KEY" : provider === "openai" ? "OPENAI_API_KEY" : "the provider API key";
+  if (status === 400) return `The request was rejected — for Gemini this usually means the API key is invalid. Check ${keyName} in your environment variables (no extra spaces or quotes), then redeploy.`;
+  if (status === 401 || status === 403) return `Check that ${keyName} is correct, active, and allowed to use this model/service, then redeploy.`;
+  if (status === 404) return `The configured model was not found. Check AI_MODEL, or unset it to use the default model.`;
+  if (status === 429) return `Rate limit or quota exceeded. Check the provider's usage/quota/billing, wait a moment, then retry.`;
+  if (status >= 500) return `The provider is having a temporary outage. Please retry in a moment.`;
+  return `Check ${keyName} and AI_MODEL in your environment variables, then redeploy.`;
+}
+
 async function* sseChunks(res: Response, signal: AbortSignal): AsyncGenerator<string> {
   if (!res.body) throw new Error("Empty response body from AI provider.");
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  const parseLine = (line: string): string => {
+    const t = line.trim();
+    if (!t.startsWith("data:")) return "";
+    const data = t.slice(5).trim();
+    if (data === "[DONE]") return "";
+    try {
+      const json = JSON.parse(data);
+      return json.choices?.[0]?.delta?.content ?? json.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+    } catch { return ""; }
+  };
   while (true) {
     if (signal.aborted) { await reader.cancel().catch(() => {}); return; }
     const { done, value } = await reader.read();
@@ -20,17 +52,13 @@ async function* sseChunks(res: Response, signal: AbortSignal): AsyncGenerator<st
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
     for (const line of lines) {
-      const t = line.trim();
-      if (!t.startsWith("data:")) continue;
-      const data = t.slice(5).trim();
-      if (data === "[DONE]") return;
-      try {
-        const json = JSON.parse(data);
-        const text = json.choices?.[0]?.delta?.content ?? json.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-        if (text) yield text;
-      } catch { /* partial JSON line — ignore */ }
+      const text = parseLine(line);
+      if (text) yield text;
     }
   }
+  // Flush a final line that arrived without a trailing newline.
+  const tail = parseLine(buffer);
+  if (tail) yield tail;
 }
 
 export class OpenAIProvider implements AIProvider {
@@ -42,7 +70,7 @@ export class OpenAIProvider implements AIProvider {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
       body: JSON.stringify({ model: this.model, messages, stream: true, temperature: 0.7 }),
     });
-    if (!res.ok) throw new Error(`OpenAI request failed (${res.status}). Check OPENAI_API_KEY and AI_MODEL.`);
+    if (!res.ok) throw new ProviderError("OpenAI", res.status, providerHint("openai", res.status));
     yield* sseChunks(res, signal);
   }
 }
@@ -50,21 +78,35 @@ export class OpenAIProvider implements AIProvider {
 export class GeminiProvider implements AIProvider {
   name = "gemini";
   constructor(private apiKey: string, private model: string) {}
+  private modelCandidates(): string[] {
+    const wanted = [this.model, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean);
+    return [...new Set(wanted)];
+  }
   async *stream(messages: ChatTurn[], signal: AbortSignal) {
     const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
     const contents = messages.filter((m) => m.role !== "system").map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content }],
     }));
-    const model = this.model || "gemini-2.0-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(this.apiKey)}`;
-    const res = await fetch(url, {
-      method: "POST", signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7 } }),
-    });
-    if (!res.ok) throw new Error(`Gemini request failed (${res.status}). Check GEMINI_API_KEY and AI_MODEL.`);
-    yield* sseChunks(res, signal);
+    const candidates = this.modelCandidates();
+    let lastStatus = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      const model = candidates[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+      const res = await fetch(url, {
+        method: "POST", signal,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7 } }),
+      });
+      if (res.ok) { yield* sseChunks(res, signal); return; }
+      lastStatus = res.status;
+      // A 404 usually means this model id is unavailable/retired — fall through to the next candidate.
+      if (res.status !== 404 || i === candidates.length - 1) {
+        throw new ProviderError("Gemini", res.status, providerHint("gemini", res.status));
+      }
+      await res.body?.cancel().catch(() => {});
+    }
+    throw new ProviderError("Gemini", lastStatus || 404, providerHint("gemini", lastStatus || 404));
   }
 }
 
@@ -78,7 +120,7 @@ export class OllamaProvider implements AIProvider {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: this.model || "llama3.1", messages, stream: true }),
     });
-    if (!res.ok) throw new Error(`Ollama request failed (${res.status}). Is Ollama running at ${base} with model "${this.model}" pulled?`);
+    if (!res.ok) throw new ProviderError("Ollama", res.status, `Is Ollama running at ${base} with model "${this.model || "llama3.1"}" pulled (ollama pull)?`);
     if (!res.body) throw new Error("Empty response from Ollama.");
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -168,7 +210,7 @@ export function providerFromEnv(demoRequested: boolean, opts: { style: SupportSt
   const provider = (process.env.AI_PROVIDER || "").toLowerCase();
   const allowDemo = process.env.ALLOW_DEMO === "true" || provider === "demo";
   if (demoRequested && allowDemo) return new DemoProvider(opts);
-  if (provider === "gemini" && process.env.GEMINI_API_KEY) return new GeminiProvider(process.env.GEMINI_API_KEY, process.env.AI_MODEL || "gemini-2.0-flash");
+  if (provider === "gemini" && process.env.GEMINI_API_KEY) return new GeminiProvider(process.env.GEMINI_API_KEY, process.env.AI_MODEL || "gemini-2.5-flash");
   if (provider === "openai" && process.env.OPENAI_API_KEY) return new OpenAIProvider(process.env.OPENAI_API_KEY, process.env.AI_MODEL || "gpt-4o-mini");
   if (provider === "ollama") return new OllamaProvider(process.env.OLLAMA_BASE_URL || "http://localhost:11434", process.env.AI_MODEL || process.env.OLLAMA_MODEL || "llama3.1");
   if (provider === "demo" && allowDemo) return new DemoProvider(opts);

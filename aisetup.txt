@@ -21,7 +21,8 @@ Option A — Google Gemini
 2. In .env.local set:
      AI_PROVIDER=gemini
      GEMINI_API_KEY=<your key>
-     AI_MODEL=            (optional; empty = gemini-2.0-flash default.
+     AI_MODEL=            (optional; empty = gemini-2.5-flash default, with
+                           automatic fallback if a model id returns 404.
                            Any current Gemini chat model id works.)
 3. Restart the server (npm run dev).
 Notes:

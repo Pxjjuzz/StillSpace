@@ -3,7 +3,7 @@ import { chatSchema, rateLimit, clientIp } from "@/lib/validation/schemas";
 import { userIdFromRequest, guestIdFromRequest } from "@/lib/auth/session";
 import { ConversationRepository, MessageRepository, ProfileRepository, PreferencesRepository } from "@/lib/database/repositories";
 import { PromptBuilder, ConversationContextManager, type ChatTurn } from "@/lib/ai/prompts";
-import { providerFromEnv, demoAllowed } from "@/lib/ai/providers";
+import { providerFromEnv, demoAllowed, ProviderError } from "@/lib/ai/providers";
 import { assessSafety, crisisResponse } from "@/lib/safety";
 import { fail, firstZodError, safeLog } from "@/lib/api";
 import { databaseMode } from "@/lib/database/db";
@@ -95,8 +95,9 @@ export async function POST(req: NextRequest) {
         send({ type: "done" });
       } catch (e) {
         const aborted = controller.signal.aborted;
-        safeLog("chat_stream_error", { route: "chat", provider: provider?.name, hasUser: !!userId, hasGuest: !!guestId, level: safety.level });
-        send({ type: "error", message: aborted ? "The response was stopped or timed out." : "The AI provider could not complete that response. Please try again." });
+        const detail = e instanceof ProviderError ? e.message : null;
+        safeLog("chat_stream_error", { route: "chat", provider: provider?.name, hasUser: !!userId, hasGuest: !!guestId, level: safety.level, status: e instanceof ProviderError ? e.status : undefined });
+        send({ type: "error", message: aborted ? "The response was stopped or timed out." : detail ?? "The AI provider could not complete that response. Please try again." });
       } finally {
         clearTimeout(timeout);
         try { ctrl.close(); } catch { /* already closed */ }
