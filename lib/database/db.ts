@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import * as schema from "./schema";
 
@@ -9,7 +10,14 @@ declare global { var __ssDb: Database.Database | undefined; var __ssDrizzle: Bet
 function resolveDbPath(): string {
   const url = process.env.DATABASE_URL || "file:./data/wellness.db";
   const cleaned = url.replace(/^file:/, "").replace(/^\.\//, "");
-  return path.isAbsolute(cleaned) ? cleaned : path.join(process.cwd(), cleaned);
+  if (path.isAbsolute(cleaned)) return cleaned;
+  // Vercel/serverless filesystems are read-only except /tmp. Use the OS temp
+  // dir there so the app runs; note SQLite data on Vercel is EPHEMERAL
+  // (per-instance /tmp) — use Supabase mode for persistent hosted data.
+  if (process.env.VERCEL || process.env.VERCEL_ENV) {
+    return path.join(os.tmpdir(), "stillspace", path.basename(cleaned) || "wellness.db");
+  }
+  return path.join(process.cwd(), cleaned);
 }
 
 function initSql(): string {

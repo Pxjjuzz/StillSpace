@@ -73,6 +73,33 @@ npm run start
 
 Set a strong `SESSION_SECRET` (≥16 chars, longer preferred) in production.
 
+## Deploy on Vercel
+
+1. Push this repo to GitHub, then in Vercel choose **Add New → Project** and
+   import `Pxjjuzz/StillSpace` (framework is auto-detected as Next.js;
+   `vercel.json` pins install/build commands and a 60s timeout for `/api/chat`).
+2. Set environment variables (Settings → Environment Variables) for
+   Production (and Preview if wanted):
+   - `SESSION_SECRET` — required in production (long random string)
+   - `AI_PROVIDER=demo` + `ALLOW_DEMO=true` for the no-key demo, or
+     `AI_PROVIDER=gemini` + `GEMINI_API_KEY=…`, `AI_PROVIDER=openai` +
+     `OPENAI_API_KEY=…`, or `AI_PROVIDER=ollama` (note: Vercel cannot reach a
+     localhost Ollama — use a cloud provider there). See `aisetup.txt`.
+   - `DATABASE_MODE=local` (default)
+3. Deploy. Verify with the deployment URL: `/api/health` should report
+   `database.kind: "sqlite"`, `status: "ok"`.
+
+**Important Vercel storage caveat:** serverless filesystems are read-only
+except `/tmp`, so on Vercel the SQLite database automatically lives in
+`/tmp` and is **ephemeral** — accounts/conversations may disappear when the
+instance recycles, and instances may not share data. That is fine for a
+demo/guest experience, but for persistent production data either:
+- run the local SQLite build on a host with a real disk, or
+- use the optional Supabase mode (`supabasesetup.txt` + `supabase/schema.sql`)
+  and complete the cloud-adapter wiring for your deployment.
+
+Do not rely on Vercel `/tmp` SQLite for real user accounts.
+
 ## Tests
 
 ```bash
