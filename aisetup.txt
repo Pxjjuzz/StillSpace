@@ -1,0 +1,108 @@
+StillSpace — AI provider setup (aisetup.txt)
+=============================================
+
+StillSpace is provider-agnostic. The server selects a provider from
+environment variables; keys are ONLY ever used server-side and are never
+exposed to the browser.
+
+Quick start (no API key): use the built-in DEMO responder.
+  AI_PROVIDER=demo
+  ALLOW_DEMO=true
+Demo mode is clearly labelled in the chat UI ("Demo" tag + banner). Its
+replies are simple local templates — useful for trying the app, NOT a real
+AI conversation. If no provider is configured at all, the chat shows a
+"setup required" notice while relaxation exercises and emergency resources
+keep working.
+
+--------------------------------------------------------------------------------
+Option A — Google Gemini
+--------------------------------------------------------------------------------
+1. Get an API key from Google AI Studio: https://aistudio.google.com/apikey
+2. In .env.local set:
+     AI_PROVIDER=gemini
+     GEMINI_API_KEY=<your key>
+     AI_MODEL=            (optional; empty = gemini-2.0-flash default.
+                           Any current Gemini chat model id works.)
+3. Restart the server (npm run dev).
+Notes:
+- Gemini's free tier has rate limits; paid usage is billed per token.
+  Check current pricing/quotas in Google AI Studio before production use.
+- Verify the key works:  GET /api/health  should report ai.provider=gemini
+  and ai.configured=true.
+
+--------------------------------------------------------------------------------
+Option B — OpenAI
+--------------------------------------------------------------------------------
+1. Create a key at https://platform.openai.com/api-keys (requires billing
+   setup for most accounts).
+2. In .env.local set:
+     AI_PROVIDER=openai
+     OPENAI_API_KEY=<your key>
+     AI_MODEL=            (optional; empty = gpt-4o-mini default.
+                           Use any current OpenAI chat-completions model.)
+3. Restart the server.
+Notes:
+- OpenAI charges per token. Keep model choice cost-aware for a wellness
+  chat (small models are usually plenty). Check pricing at
+  https://openai.com/api/pricing.
+- Responses stream token-by-token in StillSpace.
+
+--------------------------------------------------------------------------------
+Option C — Ollama (fully local)
+--------------------------------------------------------------------------------
+1. Install Ollama: https://ollama.com/download
+2. Pull a model, e.g.:   ollama pull llama3.1
+   (Other capable chat models work too — pick one that fits your machine.)
+3. Make sure Ollama is running (it starts a local server, default
+   http://localhost:11434).  Test:  ollama list
+4. In .env.local set:
+     AI_PROVIDER=ollama
+     OLLAMA_BASE_URL=http://localhost:11434
+     AI_MODEL=            (optional override; else OLLAMA_MODEL, else llama3.1)
+     # or: OLLAMA_MODEL=llama3.1
+5. Restart the server (npm run dev from your machine).
+Notes:
+- With Ollama, chat processing stays on your machine; combined with local
+  SQLite and browser speech, this is the only configuration that may be
+  described as (mostly) offline — and even then only when the model is
+  actually pulled and reachable. StillSpace will show provider errors if
+  Ollama is down rather than pretending.
+- Local models are slower and less capable than large cloud models; tune
+  the chosen model for your hardware.
+
+--------------------------------------------------------------------------------
+Environment variable reference
+--------------------------------------------------------------------------------
+AI_PROVIDER        gemini | openai | ollama | demo | (empty = none)
+AI_MODEL           Model id override (provider default when empty)
+GEMINI_API_KEY     Server-side only. Never NEXT_PUBLIC_.
+OPENAI_API_KEY     Server-side only. Never NEXT_PUBLIC_.
+OLLAMA_BASE_URL    Default http://localhost:11434
+OLLAMA_MODEL       Default model when AI_MODEL is empty (ollama only)
+ALLOW_DEMO         "true" enables the labelled demo responder on request
+
+--------------------------------------------------------------------------------
+Troubleshooting
+--------------------------------------------------------------------------------
+- Chat says "No AI provider is configured":
+  AI_PROVIDER/key mismatch (e.g. AI_PROVIDER=gemini but GEMINI_API_KEY empty),
+  or the server was not restarted after editing .env.local.
+- 401/403 from provider: wrong, expired, or quota-exhausted key. Rotate it.
+- 404 model not found: AI_MODEL value does not exist for that provider
+  (for Ollama: run `ollama pull <model>` and check `ollama list`).
+- Ollama connection refused: Ollama app/server not running, or
+  OLLAMA_BASE_URL wrong.  curl http://localhost:11434/api/tags  to check.
+- Very slow first reply (Ollama): model loading into memory; normal.
+- Streaming stops / timeouts: StillSpace aborts provider calls after 60s
+  and on client disconnect; check provider status pages and your network.
+
+--------------------------------------------------------------------------------
+Costs and privacy reminder
+--------------------------------------------------------------------------------
+- Cloud providers (Gemini/OpenAI) may charge per token and process the
+  conversation text you send. Tell users this (StillSpace's Privacy screen
+  does). There is no per-user billing in StillSpace; one operator key serves
+  the instance, so protect and rotate it.
+- Demo mode costs nothing and sends nothing anywhere, but its replies are
+  scripted templates, not intelligence — never present demo output as a
+  real AI response beyond the labelled demo context.

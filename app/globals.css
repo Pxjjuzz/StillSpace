@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #F7F6F2; --surface: #FFFFFF; --surface2: #EFEDE6;
+  --accent: #53796A; --accent-soft: #DCE8DF; --warm: #C9B5A0;
+  --ink: #252D29; --muted: #727C76; --line: #E4E7E1;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #111714; --surface: #1B2420; --surface2: #25332B;
+  --accent: #9BC4AD; --accent-soft: #25332B; --warm: #C9B5A0;
+  --ink: #EDF2ED; --muted: #A1ADA4; --line: #2C3A33;
+  color-scheme: dark;
+}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: Manrope, Inter, "Noto Sans Kannada", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.font-serif-display { font-family: Fraunces, "Noto Serif", Georgia, serif; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+::selection { background: var(--accent-soft); }
+
+/* Breathing circle: gentle scale only; disabled under reduced motion. */
+@keyframes ss-breathe-in { from { transform: scale(0.78); } to { transform: scale(1); } }
+@keyframes ss-breathe-out { from { transform: scale(1); } to { transform: scale(0.78); } }
+.ss-breathing-in { animation: ss-breathe-in 4s ease-in-out forwards; }
+.ss-breathing-out { animation: ss-breathe-out 6s ease-in-out forwards; }
+@keyframes ss-drift { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-14px) scale(1.04); } }
+.ss-drift { animation: ss-drift 14s ease-in-out infinite; }
+@keyframes ss-pulse-soft { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+.ss-listening-dot { animation: ss-pulse-soft 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+.ss-reduced-motion *, .ss-reduced-motion *::before, .ss-reduced-motion *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }

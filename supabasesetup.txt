@@ -1,0 +1,205 @@
+StillSpace — Optional Supabase setup guide
+===========================================
+
+Supabase is ENTIRELY OPTIONAL. StillSpace runs fully locally with SQLite
+(DATABASE_MODE=local, the default) and needs no Supabase account, no cloud
+database, and no paid service for the basic local demonstration.
+
+Use this guide only if YOU choose to run the optional cloud mode
+(DATABASE_MODE=supabase), for example to host accounts for multiple devices.
+The free Supabase plan has usage limits (project pausing, row/file limits,
+and other quotas) — check the current limits on supabase.com before relying
+on it for anything important.
+
+Official documentation:
+  - Supabase docs:        https://supabase.com/docs
+  - Auth overview:        https://supabase.com/docs/guides/auth
+  - Row Level Security:   https://supabase.com/docs/guides/database/postgres/row-level-security
+  - JS client library:    https://supabase.com/docs/reference/javascript
+
+--------------------------------------------------------------------------------
+1. Create a Supabase account
+--------------------------------------------------------------------------------
+1. Go to https://supabase.com and sign up (GitHub or email).
+2. Verify your email if asked.
+
+--------------------------------------------------------------------------------
+2. Create a new project
+--------------------------------------------------------------------------------
+1. Click "New project".
+2. Give it a name, e.g. "stillspace".
+3. Set a strong database password — store it in a password manager. You will
+   NOT paste this into StillSpace's frontend code.
+4. Choose a region close to your users (e.g. South Asia / Singapore region if
+   offered, otherwise the closest available). Region choice affects latency
+   and where data is physically stored — pick deliberately.
+5. Click "Create new project" and wait until provisioning finishes (this can
+   take a minute or two).
+
+--------------------------------------------------------------------------------
+3. Find your project URL and publishable key
+--------------------------------------------------------------------------------
+1. In the dashboard left sidebar go to Settings -> API (newer dashboards:
+   Settings -> Data API / API Keys).
+2. Copy the "Project URL" (looks like https://<project-ref>.supabase.co).
+3. Copy the "publishable key" (anon key). This key is safe to use in frontend
+   code BECAUSE Row Level Security protects the data — but the SECRET
+   service-role key must NEVER be put in frontend code or committed to git.
+   StillSpace only ever uses the publishable key for ordinary user operations.
+
+--------------------------------------------------------------------------------
+4. Configure .env.local
+--------------------------------------------------------------------------------
+In the StillSpace project root, create/edit .env.local:
+
+    DATABASE_MODE=supabase
+    NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-anon-key>
+
+Keep the AI provider settings from .env.example as well (see aisetup.txt).
+Restart the dev server after changing env vars:  npm run dev
+
+--------------------------------------------------------------------------------
+5. Open the SQL Editor and run the included schema
+--------------------------------------------------------------------------------
+1. In the Supabase dashboard, open "SQL Editor" in the left sidebar.
+2. Click "New query".
+3. Open the file  supabase/schema.sql  in this project, select ALL of it,
+   paste it into the editor, and click "Run".
+4. The script creates: profiles, conversations, messages, checkins,
+   feedback, preferences, consents — plus indexes, updated_at triggers,
+   and Row Level Security (RLS).
+
+--------------------------------------------------------------------------------
+6. Verify Row Level Security policies were applied
+--------------------------------------------------------------------------------
+1. Go to Authentication -> Policies (or Database -> Policies).
+2. Every table above should show "RLS enabled" with policies such as
+   "own profile select", "own conversations select", "own messages select",
+   etc. Messages policies check conversation ownership via EXISTS(...).
+3. There are deliberately NO policies for the anon role: anonymous users
+   cannot read private data.
+
+--------------------------------------------------------------------------------
+7. Configure email authentication
+--------------------------------------------------------------------------------
+1. Go to Authentication -> Providers -> Email.
+2. Enable "Email" provider. For early testing you may disable
+   "Confirm email" so you can sign up instantly; turn confirmation back ON
+   before real use if you want verified addresses.
+3. Optional: set a minimum password length under Authentication -> Settings.
+
+StillSpace's SupabaseAuth integration points (lib/database/adapters/supabase.ts)
+use the publishable client for profile/conversation/message reads under RLS.
+The local-mode app continues to use SQLite + bcrypt + HttpOnly session
+cookies when DATABASE_MODE=local (the default) — the two modes are separate
+and never dual-write.
+
+--------------------------------------------------------------------------------
+8. Set authentication redirect URLs
+--------------------------------------------------------------------------------
+1. Go to Authentication -> URL Configuration.
+2. Site URL: http://localhost:3000  (your deployment URL in production)
+3. Redirect URLs: add http://localhost:3000/**  (and your production domain
+   /** when deployed). This prevents open-redirect abuse.
+
+--------------------------------------------------------------------------------
+9. Switch from SQLite to Supabase
+--------------------------------------------------------------------------------
+1. Optionally back up local data first (see section 14).
+2. Set DATABASE_MODE=supabase and the two NEXT_PUBLIC_SUPABASE_* values in
+   .env.local.
+3. Restart:  npm run dev
+4. Existing local SQLite data is NOT uploaded automatically and NOT deleted.
+   It stays in data/wellness.db, untouched, while cloud mode is on.
+   Nothing in StillSpace performs background cloud sync or dual writes.
+
+--------------------------------------------------------------------------------
+10. Start the application and test registration/login
+--------------------------------------------------------------------------------
+    npm install   (first time only)
+    npm run dev
+Open http://localhost:3000, create an account, then log out and log back in.
+
+--------------------------------------------------------------------------------
+11. Verify private conversations work
+--------------------------------------------------------------------------------
+1. As user A, enable "Save conversation history" in Settings, chat about
+   something personal, and confirm the conversation appears in the sidebar.
+2. Turn saving OFF and confirm new conversations no longer persist as rows.
+
+--------------------------------------------------------------------------------
+12. Test data isolation with TWO accounts (important)
+--------------------------------------------------------------------------------
+1. Register account A (e.g. a@test.local) and save a conversation titled
+   something recognisable.
+2. Log out. Register a DIFFERENT account B (b@test.local).
+3. As B, A's conversation must NOT appear anywhere.
+4. Optionally, in the Supabase Table Editor (as the project owner) try to
+   look at rows — then confirm in the app that B cannot read A's rows.
+   If B could see A's data, do NOT proceed: re-check section 6 (RLS).
+   The server in StillSpace also validates conversation ownership before
+   returning messages.
+
+--------------------------------------------------------------------------------
+13. Troubleshooting common errors
+--------------------------------------------------------------------------------
+- "JWT / API key invalid": you pasted the service-role key or an old key.
+  Use the publishable (anon) key for NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+- "relation ... does not exist": the schema in section 5 was not run, or was
+  run in a different project. Re-run supabase/schema.sql.
+- "new row violates row-level security policy": the insert's user_id does not
+  match the signed-in auth user, or you are signed out (anon). Confirm the
+  user is logged in via Supabase Auth and that profile rows use auth.uid().
+- Redirect errors after email confirmation: add your URL in section 8.
+- App still uses SQLite: DATABASE_MODE is not "supabase" in the env file the
+  server actually read (.env.local), or the server was not restarted.
+- Free-plan project paused: open the dashboard and restore/unpause it.
+  Paused projects stop responding; this is a Supabase free-plan limit.
+
+--------------------------------------------------------------------------------
+14. Switching back to SQLite
+--------------------------------------------------------------------------------
+1. Set DATABASE_MODE=local in .env.local (DATABASE_URL=file:./data/wellness.db).
+2. Restart: npm run dev
+3. Your earlier local SQLite database (data/wellness.db) is reused as-is.
+   Cloud data remains in Supabase, untouched. The app never merges the two.
+
+--------------------------------------------------------------------------------
+15. Migrating existing local data WITH CONSENT (manual, explicit)
+--------------------------------------------------------------------------------
+StillSpace will NEVER silently upload local data. If you, the operator/user,
+want to move local records to Supabase:
+1. In local mode, export your data (Settings -> Export my data, or
+   GET /api/data/export while logged in). This downloads JSON.
+2. Review the export. Remove anything you do not want in the cloud.
+3. Insert reviewed rows into Supabase only under the correct authenticated
+   user (RLS requires user_id = auth.uid()), e.g. via the Table Editor or a
+   reviewed SQL script you write yourself.
+4. Delete the local export file when finished.
+There is intentionally no one-click silent migration button.
+
+--------------------------------------------------------------------------------
+16. Backups and account deletion
+--------------------------------------------------------------------------------
+Backups:
+- Local mode: back up the data/ folder (wellness.db plus -wal/-shm files
+  while the server is stopped) somewhere encrypted that you control.
+  Standard SQLite has NO built-in encryption at rest: rely on full-disk /
+  folder encryption (e.g. BitLocker, FileVault, LUKS) for protection.
+- Supabase mode: use Supabase's backup features / point-in-time recovery
+  (plan-dependent) and/or periodic exports via the app's Export-my-data
+  feature. Test restoring a backup before you need it.
+
+Account deletion:
+- In the app: Settings -> Delete account removes the local account and all
+  cascaded data (profile, conversations, messages, preferences, consents).
+- In Supabase mode, also delete the user from Authentication -> Users in the
+  dashboard so the auth identity itself is removed; app rows cascade via
+  foreign keys. Deleting only the auth user cascades public rows; deleting
+  only public rows leaves an orphan login — do both.
+- Export first if the user wants a copy (section 15).
+
+--------------------------------------------------------------------------------
+End of guide. Remember: Supabase is optional; local SQLite mode is fully
+functional without any of the above.

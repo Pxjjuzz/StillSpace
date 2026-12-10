@@ -1,0 +1,123 @@
+{
+  "app": { "name": "StillSpace", "tagline": "A little space for yourself." },
+  "nav": { "home": "Home", "chat": "Talk", "relax": "Relax", "emergency": "Support", "settings": "Settings", "logout": "Log out", "back": "Back" },
+  "welcome": {
+    "heading": "How are you, really?",
+    "sub": "A quiet place to talk about what's on your mind — without judgment, at your own pace.",
+    "getStarted": "Get Started", "guest": "Continue as Guest", "language": "Language",
+    "emergencyLink": "Need support right now?", "privacyNote": "Private by default. Conversation saving is off until you choose otherwise.",
+    "aiNote": "StillSpace is a wellness support tool, not a replacement for licensed mental health professionals or emergency services."
+  },
+  "auth": {
+    "login": "Welcome back", "register": "Create your account", "loginSub": "Log in to continue in your private space.",
+    "registerSub": "Only your name, email and password — nothing more.",
+    "name": "Display name", "email": "Email address", "password": "Password", "confirmPassword": "Confirm password",
+    "showPassword": "Show password", "hidePassword": "Hide password",
+    "submitLogin": "Log in", "submitRegister": "Create account",
+    "noAccount": "New to StillSpace?", "haveAccount": "Already have an account?",
+    "switchToRegister": "Create an account", "switchToLogin": "Log in",
+    "guestNote": "You can also continue as a guest — your conversation stays temporary unless you choose to save it.",
+    "invalidCredentials": "Email or password is incorrect.", "emailTaken": "An account with this email already exists.",
+    "passwordMismatch": "Passwords do not match.", "passwordShort": "Use at least 8 characters.",
+    "genericError": "Something went wrong. Please try again."
+  },
+  "onboarding": {
+    "title": "A few things, just for you", "stepOf": "Step {n} of {total}",
+    "languageQ": "Which language feels comfortable?", "languageSub": "You can change this any time, even mid-conversation.",
+    "categoryQ": "Who is this space for, right now?", "categorySub": "This only helps the assistant tailor its tone. You can change it later.",
+    "styleQ": "How would you like to be supported?", "styleSub": "You can switch styles during any conversation.",
+    "continue": "Continue", "finish": "Begin", "skipForNow": "Skip for now",
+    "student": "Student", "studentDesc": "Exam stress, assignments, career uncertainty and study pressure.",
+    "professional": "Working professional", "professionalDesc": "Deadlines, burnout, work-life balance and career anxiety.",
+    "personal": "Personal", "personalDesc": "Loneliness, relationships, overthinking and everyday stress."
+  },
+  "styles": {
+    "suggestions": "Suggestions", "suggestionsDesc": "Gentle, practical ideas — only if and when you want them.",
+    "listen": "Just Listen", "listenDesc": "A space to say things out loud, without advice.",
+    "relax": "Help Me Relax", "relaxDesc": "Breathing, grounding and short calming exercises.",
+    "cheerful": "Cheerful Friend", "cheerfulDesc": "Light, friendly encouragement when a softer tone helps."
+  },
+  "home": {
+    "greetingMorning": "Good morning", "greetingAfternoon": "Good afternoon", "greetingEvening": "Good evening",
+    "greetingNoName": "What's on your mind?",
+    "feelingQ": "How are you feeling right now? (optional)",
+    "startChat": "Start a conversation", "startWithStyle": "Talk — {style}",
+    "continueChat": "Continue previous conversation", "newChat": "Start fresh",
+    "relaxTitle": "A moment to breathe", "relaxSub": "Short exercises to settle, anytime.",
+    "openRelax": "Open relaxation", "stylesTitle": "Choose how you'd like support",
+    "savedNote": "Your past conversations are only here because you chose to save them."
+  },
+  "feelings": {
+    "muchBetter": "Much better", "aLittleBetter": "A little better", "aboutSame": "About the same",
+    "aLittleWorse": "A little worse", "muchWorse": "Much worse", "preferNotSay": "Prefer not to say",
+    "calm": "Calm", "okay": "Okay", "stressed": "Stressed", "low": "Low", "anxious": "Anxious", "tired": "Tired", "overwhelmed": "Overwhelmed"
+  },
+  "chat": {
+    "placeholder": "Write what's on your mind…", "send": "Send", "stop": "Stop", "retry": "Retry",
+    "copy": "Copy", "copied": "Copied", "listen": "Listen", "pauseAudio": "Pause audio", "stopAudio": "Stop audio",
+    "newChat": "New conversation", "endChat": "End conversation", "rename": "Rename", "delete": "Delete",
+    "styleLabel": "Support style", "thinking": "Listening…", "you": "You",
+    "micStart": "Start voice input", "micStop": "Stop voice input", "micListening": "Listening… tap to stop",
+    "micUnsupported": "Voice input isn't available in this browser. You can type instead.",
+    "micDenied": "Microphone access was denied. You can still type your message.",
+    "micEditHint": "Check the transcript, then press Send.",
+    "ttsUnsupported": "Audio playback isn't available in this browser for this language.",
+    "demoBanner": "Demo mode — responses are generated locally by a built-in demo responder, not a real AI provider. Connect Gemini, OpenAI, or Ollama for real conversations.",
+    "setupRequired": "No AI provider is configured yet. You can still use the relaxation exercises and emergency resources. See aisetup.txt to connect an AI provider, or try demo mode.",
+    "tryDemo": "Try demo mode", "offline": "You're offline. Cloud AI conversations need a connection — relaxation exercises and emergency support still work.",
+    "historyOff": "Saving is off — this conversation stays on this device only.",
+    "clearAll": "Clear all history", "conversations": "Conversations", "noConversations": "No saved conversations yet.",
+    "emptyState": "This is your space. Say whatever comes to mind, in your own words and language.",
+    "crisisNote": "I'm really glad you told me. What you're feeling matters, and you don't have to face this alone. If you might act on urges to hurt yourself, please contact emergency services (112) or Tele-MANAS (14416) right now, or reach out to someone you trust nearby. I'm an AI, not a human counsellor — people who can help immediately are above."
+  },
+  "relax": {
+    "title": "Relax, gently", "sub": "Choose whatever feels comfortable. You can pause, skip or stop at any time.",
+    "breathing": "Gentle breathing", "breathingDesc": "Slow in-and-out breathing. No holding, no pressure.",
+    "inhale": "Breathe in", "exhale": "Breathe out", "ready": "Ready when you are", "start": "Start", "pause": "Pause", "resume": "Resume", "stop": "Stop", "skip": "Skip",
+    "grounding": "5-4-3-2-1 grounding", "groundingDesc": "Notice what your senses can find, right now.",
+    "mindfulness": "Short mindfulness", "mindfulnessDesc": "A one-minute pause to arrive in the present.",
+    "uncomfortable": "Breathing exercises don't feel comfortable for everyone — grounding below is a good alternative.",
+    "groundingSteps": {
+      "5": "Name 5 things you can see", "4": "4 things you can touch", "3": "3 things you can hear",
+      "2": "2 things you can smell", "1": "1 thing you can taste — or one slow breath"
+    }
+  },
+  "emergency": {
+    "title": "Support, whenever you need it", "intro": "If you are in immediate danger, call 112 now. You can reach out any time — you do not need to be in crisis to call.",
+    "callNow": "Tap to call", "officialSite": "Official website", "verifiedOn": "Verified {date}",
+    "source": "Source", "region": "Region", "tele_manas_purpose": "Mental health support, 24x7 counselling by phone.",
+    "emergency112_purpose": "Immediate emergencies — police, fire, medical.",
+    "notAlone": "You don't have to carry this alone. A trusted person nearby can help too.",
+    "close": "Close"
+  },
+  "checkin": {
+    "title": "Before you go, how are you feeling now?",
+    "helpfulQ": "Was this conversation helpful? (optional)", "yes": "Yes", "no": "Not really",
+    "commentLabel": "Anything you'd like to add? (optional)", "commentPlaceholder": "Optional comment…",
+    "skip": "Skip", "save": "Save & finish", "returnHome": "Return home", "continueTalking": "Continue talking",
+    "moreSupport": "Get more support", "thanks": "Thank you. Take care of yourself."
+  },
+  "settings": {
+    "title": "Settings", "personal": "Personal", "displayName": "Display name",
+    "category": "I am a…", "language": "Preferred language",
+    "conversation": "Conversation", "defaultStyle": "Default support style", "saveHistory": "Save conversation history",
+    "saveHistorySub": "Off by default. When on, conversations are stored privately under your account.",
+    "voice": "Voice", "voiceEnabled": "Enable voice features", "autoPlay": "Read responses aloud automatically",
+    "autoPlaySub": "Off by default, for your privacy.", "voiceSpeed": "Playback speed",
+    "appearance": "Appearance", "theme": "Theme", "light": "Light", "dark": "Dark", "system": "System",
+    "reducedMotion": "Reduce motion", "reducedMotionSub": "Calms animations across the app.",
+    "privacy": "Privacy & data", "viewData": "What data is stored", "export": "Export my data",
+    "clearConversations": "Delete all conversations", "deleteAccount": "Delete account",
+    "deleteAccountWarn": "This permanently deletes your account and saved data. This cannot be undone.",
+    "exported": "Your data export has downloaded.", "saved": "Saved.",
+    "help": "Help & support", "emergencyContacts": "Emergency contacts", "aiLimits": "About the AI & its limits",
+    "privacyInfo": "Privacy information", "about": "About StillSpace",
+    "confirmDelete": "Are you sure? This cannot be undone.", "confirm": "Yes, delete", "cancel": "Cancel",
+    "guestSettingsNote": "You're browsing as a guest. Create an account any time to save preferences across visits — your guest conversation will not be saved automatically."
+  },
+  "common": {
+    "save": "Save", "cancel": "Cancel", "delete": "Delete", "loading": "Loading…", "error": "Something went wrong.",
+    "required": "This field is required.", "close": "Close", "backToHome": "Back to home"
+  },
+  "footer": { "disclaimer": "StillSpace is a wellness support tool. It is not a replacement for licensed mental health professionals, medical treatment, or emergency services." }
+}
