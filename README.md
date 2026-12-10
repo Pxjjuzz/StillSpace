@@ -78,6 +78,11 @@ Set a strong `SESSION_SECRET` (≥16 chars, longer preferred) in production.
 1. Push this repo to GitHub, then in Vercel choose **Add New → Project** and
    import `Pxjjuzz/StillSpace` (framework is auto-detected as Next.js;
    `vercel.json` pins install/build commands and a 60s timeout for `/api/chat`).
+   The project pins **Node 22** (`engines` in `package.json` + `.nvmrc`) —
+   keep it: `better-sqlite3` ships prebuilds for Node 22, while newer Node
+   majors (e.g. 26) have none and fail to compile from source during install.
+   If Vercel still builds with a different Node, set it explicitly under
+   Project Settings → General → Node.js Version → `22.x`.
 2. Set environment variables (Settings → Environment Variables) for
    Production (and Preview if wanted):
    - `SESSION_SECRET` — required in production (long random string)
