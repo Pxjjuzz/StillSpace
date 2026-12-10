@@ -137,14 +137,26 @@ export class GeminiProvider implements AIProvider {
     let succeeded = false;
 
     const self = this;
+    const TRANSIENT = new Set([429, 500, 502, 503, 504]);
     const tryModels = async function* (models: string[]): AsyncGenerator<string> {
       for (const model of models) {
         if (tried.includes(model)) continue;
         tried.push(model);
-        const res = await self.fetchStream(model, system, contents, signal);
+        let res = await self.fetchStream(model, system, contents, signal);
         if (res.ok) { succeeded = true; yield* sseChunks(res, signal); return; }
         lastStatus = res.status;
         lastDetail = await errorDetail(res);
+        if (TRANSIENT.has(res.status)) {
+          // High demand / rate limit / provider hiccup: brief pause, one retry, then next model.
+          await new Promise((r) => setTimeout(r, 700));
+          if (signal.aborted) return;
+          const retry = await self.fetchStream(model, system, contents, signal);
+          if (retry.ok) { succeeded = true; yield* sseChunks(retry, signal); return; }
+          lastStatus = retry.status;
+          const retryDetail = await errorDetail(retry);
+          if (retryDetail) lastDetail = retryDetail;
+          continue;
+        }
         if (res.status !== 404 && res.status !== 403) {
           throw new ProviderError("Gemini", res.status, providerHint("gemini", res.status), lastDetail);
         }

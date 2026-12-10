@@ -82,6 +82,21 @@ describe("provider errors", () => {
     for await (const chunk of provider.stream(msgs, signal)) out += chunk;
     expect(out).toBe("via generateContent");
   });
+  it("Gemini retries once then falls back to the next model on 503 high demand", async () => {
+    const sse = 'data: {"candidates":[{"content":{"parts":[{"text":"recovered"}]}}]}';
+    const fetchMock = vi.fn(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes(":streamGenerateContent") && u.includes("gemini-3.8-flash")) {
+        return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+      }
+      return new Response(JSON.stringify({ error: { message: "This model is currently experiencing high demand." } }), { status: 503 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new GeminiProvider("test-key", "gemini-2.5-flash");
+    let out = "";
+    for await (const chunk of provider.stream(msgs, signal)) out += chunk;
+    expect(out).toBe("recovered");
+  });
   it("error message includes models tried when everything 404s", async () => {
     const fetchMock = vi.fn(async (url: unknown) => {
       const u = String(url);
