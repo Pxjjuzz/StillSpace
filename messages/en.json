@@ -77,6 +77,12 @@
     "grounding": "5-4-3-2-1 grounding", "groundingDesc": "Notice what your senses can find, right now.",
     "mindfulness": "Short mindfulness", "mindfulnessDesc": "A one-minute pause to arrive in the present.",
     "uncomfortable": "Breathing exercises don't feel comfortable for everyone — grounding below is a good alternative.",
+    "sounds": "Calming sounds", "soundsDesc": "Gentle sounds made on your device. Blend them however you like — nothing leaves your browser.",
+    "soundRain": "Rain", "soundOcean": "Ocean waves", "soundWind": "Gentle wind", "soundStream": "Stream",
+    "soundBirds": "Morning birds", "soundCrickets": "Night crickets", "soundMusic": "Calm music",
+    "playSound": "Play {name}", "stopSound": "Stop {name}", "volumeFor": "{name} volume",
+    "masterVolume": "Master volume", "stopAll": "Stop all", "sleepTimer": "Sleep timer", "sleepOff": "Off",
+    "sleepMinutes": "{n} minutes", "sleepEndsIn": "Sounds will fade out in {n} minutes.",
     "groundingSteps": {
       "5": "Name 5 things you can see", "4": "4 things you can touch", "3": "3 things you can hear",
       "2": "2 things you can smell", "1": "1 thing you can taste — or one slow breath"
