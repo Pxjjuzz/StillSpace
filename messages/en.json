@@ -77,7 +77,7 @@
     "grounding": "5-4-3-2-1 grounding", "groundingDesc": "Notice what your senses can find, right now.",
     "mindfulness": "Short mindfulness", "mindfulnessDesc": "A one-minute pause to arrive in the present.",
     "uncomfortable": "Breathing exercises don't feel comfortable for everyone — grounding below is a good alternative.",
-    "sounds": "Calming sounds", "soundsDesc": "Gentle sounds made on your device. Blend them however you like — nothing leaves your browser.",
+    "sounds": "Calm Sounds", "soundsDesc": "Gentle sounds made on your device. Blend them however you like — nothing leaves your browser.",
     "soundRain": "Rain", "soundOcean": "Ocean waves", "soundWind": "Gentle wind", "soundStream": "Stream",
     "soundBirds": "Morning birds", "soundCrickets": "Night crickets", "soundMusic": "Calm music",
     "playSound": "Play {name}", "stopSound": "Stop {name}", "volumeFor": "{name} volume",

@@ -1,16 +1,14 @@
 "use client";
 import { useState } from "react";
-import { Leaf, Hand, Flower2, Music } from "lucide-react";
+import { Leaf, Music } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { PageShell } from "@/components/Nav";
-import { BreathingExercise, GroundingExercise, MindfulnessExercise } from "@/components/Wellness";
+import { BreathingExercise } from "@/components/Wellness";
 import { RelaxSounds } from "@/components/RelaxSounds";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { key: "breathing", Icon: Leaf },
-  { key: "grounding", Icon: Hand },
-  { key: "mindfulness", Icon: Flower2 },
   { key: "sounds", Icon: Music },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
@@ -32,8 +30,6 @@ export default function RelaxPage() {
       </div>
       <div className="mt-4" role="tabpanel">
         {tab === "breathing" && <BreathingExercise />}
-        {tab === "grounding" && <GroundingExercise />}
-        {tab === "mindfulness" && <MindfulnessExercise />}
         {tab === "sounds" && <RelaxSounds />}
       </div>
       <p className="text-xs text-muted mt-6 leading-relaxed">{t("footer.disclaimer")}</p>
